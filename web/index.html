@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NetPulse Master — Zero-Dependency Ops Dashboard</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">NP</div>
+      <div>
+        <h1>NetPulse Master</h1>
+        <p class="subtitle">Zero-Dependency Infrastructure Ops &amp; Enterprise Study Lab</p>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <div id="health-pill" class="pill pill-neutral">
+        <span class="dot"></span>
+        <span id="health-text">Checking API...</span>
+      </div>
+      <div id="auth-status" class="auth-badge">Read-Only Guest</div>
+      <button id="btn-auth-modal" class="btn btn-primary" type="button">Sign In (Admin)</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Navigation Tabs -->
+    <nav class="tabs" aria-label="Dashboard sections">
+      <button class="tab-btn active" data-tab="ops" type="button">Live Operations &amp; Probes</button>
+      <button class="tab-btn" data-tab="reference" type="button">Reference Pack Inspector (Java / Linux / CCNP)</button>
+    </nav>
+
+    <!-- TAB 1: OPERATIONS -->
+    <section id="tab-ops" class="tab-panel active">
+      <!-- KPI Cards -->
+      <section class="kpi-grid" aria-label="Infrastructure KPIs">
+        <article class="card kpi-card">
+          <span class="kpi-label">Monitored Nodes</span>
+          <strong id="kpi-total" class="kpi-value">0</strong>
+          <span class="kpi-foot">SQLite inventory</span>
+        </article>
+        <article class="card kpi-card">
+          <span class="kpi-label">Online / Healthy</span>
+          <strong id="kpi-online" class="kpi-value text-green">0</strong>
+          <span class="kpi-foot">Reachable targets</span>
+        </article>
+        <article class="card kpi-card">
+          <span class="kpi-label">Offline / Alerting</span>
+          <strong id="kpi-offline" class="kpi-value text-red">0</strong>
+          <span class="kpi-foot">Open incidents: <span id="kpi-alerts">0</span></span>
+        </article>
+        <article class="card kpi-card">
+          <span class="kpi-label">Avg Probe Latency</span>
+          <strong id="kpi-latency" class="kpi-value text-cyan">--</strong>
+          <span class="kpi-foot">TCP / HTTP RTT</span>
+        </article>
+        <article class="card kpi-card kpi-wide">
+          <div class="kpi-row">
+            <span class="kpi-label">Local Host Telemetry (<code id="sys-os">...</code>)</span>
+            <button id="btn-refresh-sys" class="btn btn-ghost btn-xs" type="button">Refresh</button>
+          </div>
+          <div class="sys-metrics-grid">
+            <div><small>CPU Cores</small><strong id="sys-cpu">--</strong></div>
+            <div><small>RAM Used</small><strong id="sys-ram">--</strong></div>
+            <div><small>Disk Used</small><strong id="sys-disk">--</strong></div>
+            <div><small>Python</small><strong id="sys-py">--</strong></div>
+          </div>
+        </article>
+      </section>
+
+      <!-- Toolbar -->
+      <section class="card toolbar">
+        <div class="toolbar-left">
+          <input
+            id="filter-search"
+            class="input"
+            type="search"
+            placeholder="Search hostname, IP, DC location..."
+            aria-label="Search devices"
+          />
+          <select id="filter-type" class="select" aria-label="Filter by device type">
+            <option value="all">All Types</option>
+            <option value="router">Router</option>
+            <option value="switch">Switch</option>
+            <option value="linux-server">Linux Server</option>
+            <option value="database">Database</option>
+            <option value="api-gateway">API Gateway</option>
+            <option value="local">Local Node</option>
+            <option value="firewall">Firewall</option>
+          </select>
+          <select id="filter-status" class="select" aria-label="Filter by status">
+            <option value="all">All Statuses</option>
+            <option value="online">Online</option>
+            <option value="degraded">Degraded</option>
+            <option value="offline">Offline</option>
+            <option value="unknown">Unknown</option>
+          </select>
+        </div>
+        <div class="toolbar-right">
+          <button id="btn-probe-all" class="btn btn-secondary" type="button">Probe All Visible</button>
+          <button id="btn-open-add" class="btn btn-primary" type="button">+ Add Device</button>
+        </div>
+      </section>
+
+      <!-- Main Split Layout: Devices Table + Probe Console / Alerts -->
+      <div class="ops-grid">
+        <section class="card table-card">
+          <div class="card-header">
+            <h2>Device Inventory</h2>
+            <span id="device-count-label" class="muted">0 nodes</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Hostname</th>
+                  <th>Endpoint</th>
+                  <th>Type / Mode</th>
+                  <th>Location</th>
+                  <th>Status</th>
+                  <th>Latency</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="devices-tbody">
+                <tr><td colspan="7" class="muted center">Loading devices...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <aside class="side-stack">
+          <section class="card">
+            <div class="card-header">
+              <h2>Live Probe Console</h2>
+              <span class="muted">net_probe.py output</span>
+            </div>
+            <pre id="probe-console" class="console">Click "Probe" on any device to run a live TCP, HTTP, or local OS check.</pre>
+          </section>
+
+          <section class="card">
+            <div class="card-header">
+              <h2>Recent Alerts</h2>
+              <button id="btn-refresh-alerts" class="btn btn-ghost btn-xs" type="button">Refresh</button>
+            </div>
+            <div id="alerts-list" class="alerts-list">
+              <p class="muted">Loading alerts...</p>
+            </div>
+          </section>
+        </aside>
+      </div>
+    </section>
+
+    <!-- TAB 2: REFERENCE PACK INSPECTOR -->
+    <section id="tab-reference" class="tab-panel">
+      <div class="ref-grid">
+        <aside class="card ref-sidebar">
+          <div class="card-header">
+            <h2>Enterprise Reference Pack</h2>
+          </div>
+          <p class="muted small-note">
+            Study annotated Java 17 Spring Boot, Linux Hardening, and Cisco CCNP ENCOR 350-401 configs directly inside the UI.
+          </p>
+          <div id="ref-file-list" class="ref-file-list">
+            <p class="muted">Loading files...</p>
+          </div>
+        </aside>
+
+        <section class="card ref-viewer">
+          <div class="card-header">
+            <div>
+              <h2 id="ref-active-title">Select a reference file</h2>
+              <span id="ref-active-meta" class="muted"></span>
+            </div>
+            <button id="btn-copy-ref" class="btn btn-secondary btn-xs" type="button">Copy Source</button>
+          </div>
+          <pre id="ref-code-view" class="code-view">Choose a file from the left sidebar to inspect its annotated source.</pre>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- Login Modal -->
+  <div id="modal-login" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="login-title">
+    <div class="modal card">
+      <div class="card-header">
+        <h2 id="login-title">Operator Sign In (HMAC-SHA256)</h2>
+        <button class="btn btn-ghost btn-xs modal-close" data-close="modal-login" type="button">✕</button>
+      </div>
+      <p class="muted small-note">
+        Protected write endpoints (<code>POST /api/devices</code>, <code>probe</code>, <code>DELETE</code>) require a signed Bearer token from <code>POST /api/login</code>.
+      </p>
+      <form id="form-login" class="form-stack">
+        <label>
+          <span>Username</span>
+          <input id="login-username" class="input" type="text" value="admin" required />
+        </label>
+        <label>
+          <span>Password</span>
+          <input id="login-password" class="input" type="password" value="NetPulse2026!" required />
+        </label>
+        <div class="modal-actions">
+          <button id="btn-demo-fill" class="btn btn-secondary" type="button">Fill Demo Admin</button>
+          <button class="btn btn-primary" type="submit">Authenticate</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add Device Modal -->
+  <div id="modal-add" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="add-title">
+    <div class="modal card">
+      <div class="card-header">
+        <h2 id="add-title">Add Monitored Device</h2>
+        <button class="btn btn-ghost btn-xs modal-close" data-close="modal-add" type="button">✕</button>
+      </div>
+      <form id="form-add-device" class="form-stack">
+        <div class="form-row">
+          <label>
+            <span>Hostname</span>
+            <input id="add-hostname" class="input" type="text" placeholder="SW2-DIST-TANGER" required />
+          </label>
+          <label>
+            <span>IP / Host</span>
+            <input id="add-ip" class="input" type="text" placeholder="127.0.0.1" required />
+          </label>
+        </div>
+        <div class="form-row">
+          <label>
+            <span>Port</span>
+            <input id="add-port" class="input" type="number" min="1" max="65535" value="8080" required />
+          </label>
+          <label>
+            <span>Device Type</span>
+            <select id="add-type" class="select">
+              <option value="linux-server">linux-server</option>
+              <option value="router">router</option>
+              <option value="switch">switch</option>
+              <option value="database">database</option>
+              <option value="api-gateway">api-gateway</option>
+              <option value="firewall">firewall</option>
+              <option value="local">local</option>
+            </select>
+          </label>
+        </div>
+        <div class="form-row">
+          <label>
+            <span>Probe Mode</span>
+            <select id="add-mode" class="select">
+              <option value="tcp">tcp (Layer 4 Socket)</option>
+              <option value="http">http (Layer 7 Status)</option>
+              <option value="local">local (OS Telemetry)</option>
+            </select>
+          </label>
+          <label>
+            <span>Environment</span>
+            <select id="add-env" class="select">
+              <option value="prod">prod</option>
+              <option value="staging">staging</option>
+              <option value="lab">lab</option>
+            </select>
+          </label>
+        </div>
+        <label>
+          <span>Location</span>
+          <input id="add-location" class="input" type="text" value="Casablanca-DC1" />
+        </label>
+        <label>
+          <span>Notes</span>
+          <input id="add-notes" class="input" type="text" placeholder="Optional role or interface details" />
+        </label>
+        <div class="modal-actions">
+          <button class="btn btn-secondary modal-close" data-close="modal-add" type="button">Cancel</button>
+          <button class="btn btn-primary" type="submit">Save Device</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/js/app.js"></script>
+</body>
+</html>

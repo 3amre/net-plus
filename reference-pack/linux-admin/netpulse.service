@@ -1,0 +1,55 @@
+# ============================================================================
+# netpulse.service — Production systemd Service Unit with Sandboxing
+# ============================================================================
+# Install: sudo cp netpulse.service /etc/systemd/system/netpulse.service
+# Apply  : sudo systemctl daemon-reload
+# Start  : sudo systemctl enable --now netpulse.service
+# Logs   : sudo journalctl -u netpulse.service -f
+# ============================================================================
+
+[Unit]
+Description=NetPulse Master Zero-Dependency Ops Server
+Documentation=https://github.com/example/netpulse-master
+# Wait until network stack is fully initialized before starting
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Run as an unprivileged dedicated service user (Principle of Least Privilege)
+User=netpulse
+Group=netpulse
+
+WorkingDirectory=/opt/netpulse-master
+Environment="NETPULSE_HOST=127.0.0.1"
+Environment="NETPULSE_PORT=8080"
+EnvironmentFile=-/etc/netpulse/secrets.env
+
+ExecStart=/usr/bin/python3 /opt/netpulse-master/run_app.py --host 127.0.0.1 --port 8080
+
+# Automatic recovery on crash
+Restart=on-failure
+RestartSec=5s
+StartLimitBurst=5
+StartLimitIntervalSec=60
+
+# --- systemd Security Hardening & Kernel Sandboxing ---
+# Prevent service or child processes from gaining new privileges (e.g., via setuid)
+NoNewPrivileges=true
+# Mount /usr, /boot, /etc read-only for this process
+ProtectSystem=strict
+# Give the process an isolated /tmp directory
+PrivateTmp=true
+# Hide /home and /root directories
+ProtectHome=true
+# Allow write access ONLY to the application data directory for SQLite netpulse.db
+ReadWritePaths=/opt/netpulse-master
+# Restrict address families to IPv4/IPv6/Unix sockets
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=netpulse
+
+[Install]
+WantedBy=multi-user.target

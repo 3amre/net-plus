@@ -1,0 +1,59 @@
+{
+  "_comment": "RESTCONF (RFC 8040) + YANG (RFC 7950) Demo Payloads for Cisco IOS-XE Network Automation",
+  "study_notes": {
+    "protocol": "RESTCONF over HTTPS (TCP 443)",
+    "standard_headers": {
+      "Accept": "application/yang-data+json",
+      "Content-Type": "application/yang-data+json"
+    },
+    "http_to_crud_mapping": {
+      "GET": "Retrieve operational state or running configuration",
+      "POST": "Create new list entry or invoke YANG RPC action",
+      "PUT": "Create or completely replace target resource (idempotent)",
+      "PATCH": "Merge/modify specific attributes inside a resource",
+      "DELETE": "Remove resource from running datastore"
+    }
+  },
+  "example_get_interfaces": {
+    "method": "GET",
+    "url": "https://192.0.2.10/restconf/data/ietf-interfaces:interfaces/interface=GigabitEthernet0%2F0%2F2",
+    "response_200_ok": {
+      "ietf-interfaces:interface": {
+        "name": "GigabitEthernet0/0/2",
+        "description": "CORE-UPLINK-TO-SW1",
+        "type": "iana-if-type:ethernetCsmacd",
+        "enabled": true,
+        "ietf-ip:ipv4": {
+          "address": [
+            {
+              "ip": "10.0.12.1",
+              "netmask": "255.255.255.252"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "example_patch_loopback_description": {
+    "method": "PATCH",
+    "url": "https://192.0.2.10/restconf/data/ietf-interfaces:interfaces/interface=Loopback100",
+    "request_body": {
+      "ietf-interfaces:interface": {
+        "name": "Loopback100",
+        "description": "Automated-via-NetPulse-RESTCONF",
+        "type": "iana-if-type:softwareLoopback",
+        "enabled": true,
+        "ietf-ip:ipv4": {
+          "address": [
+            {
+              "ip": "10.255.100.1",
+              "netmask": "255.255.255.255"
+            }
+          ]
+        }
+      }
+    },
+    "expected_status": "204 No Content (updated) or 201 Created"
+  },
+  "example_python_stdlib_call": "urllib.request.Request(url, data=json.dumps(payload).encode(), method='PATCH', headers={'Content-Type': 'application/yang-data+json', 'Accept': 'application/yang-data+json'})"
+}
